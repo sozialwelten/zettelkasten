@@ -24,6 +24,14 @@ Zeilen, die in sehr vielen Abschriften wörtlich gleich vorkommen (Folienköpfe,
 zu sehen. Die Grenze steht in config.toml als [anreicherung] kopfzeile_ab.
 
 Anhalten, Temperatur und Sperre gegen den Lesesaal wie bei abschreiben.py.
+
+Fehler: Die Antwort des Modells ist auf ANTWORT_HOECHSTENS_TOKEN begrenzt, damit eine Schleife nicht endlos
+weiterschreibt, und auf WARTEN_SEKUNDEN. Bleibt die Antwort aus, ist sie abgeschnitten oder kein lesbares
+JSON, folgt sofort ein zweiter Versuch mit etwas Zufall und einer Strafe für Wiederholungen. Scheitert auch
+der, steht die Einheit in DATEN/anreicherung-fehler.json, und der Lauf macht mit der nächsten weiter. Nach
+zwei gescheiterten Läufen wird sie ausgelassen; zum erneuten Versuch den Eintrag dort löschen. Ist Ollama
+gar nicht erreichbar, zählt das nicht gegen die Einheit. Nach drei gescheiterten Einheiten hintereinander
+endet der Lauf mit Exit-Code 1, weil dann eher Ollama als die Einheiten das Problem ist.
 """
 
 import argparse
@@ -43,6 +51,18 @@ LESEFASSUNG_BIS_WOERTER = 1200   # längere Einheiten bekommen keine Lesefassung
 LESEFASSUNG_AB_WOERTER = 15      # kürzere Zettel ohne Bild mit Text bekommen keine Lesefassung
 HASHTAGS_HOECHSTENS = 3          # so viele Hashtags ergänzt das Modell höchstens
 EIGENE_HASHTAGS_AB_WOERTER = 10  # ab so vielen eigenen Wörtern kommen neue Hashtags nur aus dem eigenen Text
+ANTWORT_HOECHSTENS_TOKEN = 3000  # längste Lesefassung gut 2.000 Token; mehr ist eine Schleife
+WARTEN_SEKUNDEN = 480            # 3.000 Token brauchen bei rund 10 Token/s gut 5 Minuten
+FEHLVERSUCHE = 2                 # nach so vielen gescheiterten Läufen wird eine Einheit ausgelassen
+HINTEREINANDER_HOECHSTENS = 3    # so viele gescheiterte Einheiten hintereinander beenden den Lauf
+
+
+class UnbrauchbareAntwort(RuntimeError):
+    """Das Modell hat nicht rechtzeitig, abgeschnitten oder nicht als JSON geantwortet; liegt eher an der Einheit."""
+
+
+class OllamaNichtErreichbar(RuntimeError):
+    """Ollama nimmt keine Verbindung an; liegt nicht an der Einheit."""
 
 
 def vergleichsform(text):
@@ -164,21 +184,35 @@ def schema(einheit, einst, mit_lesefassung):
     return {"type": "object", "properties": eigenschaften, "required": list(eigenschaften)}
 
 
-def frage_modell(konf, inhalt, form):
+def frage_modell(konf, inhalt, form, gegen_schleife=False):
     ollama = konf["ollama"]
+    optionen = {"temperature": 0.2, "num_predict": ANTWORT_HOECHSTENS_TOKEN}
+    if gegen_schleife:
+        # etwas Zufall und eine Strafe für Wiederholungen, damit das Modell aus einer Schleife herausfindet
+        optionen.update(temperature=0.3, repeat_penalty=1.15)
     beginn = time.monotonic()
-    antwort = requests.post(
-        f"{ollama['adresse']}/api/chat",
-        json={"model": ollama["modell"], "messages": [{"role": "user", "content": inhalt}], "stream": False,
-              "think": False, "format": form, "options": {"temperature": 0.2}, "keep_alive": "10m"},
-        timeout=900,
-    )
-    antwort.raise_for_status()
-    daten = antwort.json()
     try:
+        antwort = requests.post(
+            f"{ollama['adresse']}/api/chat",
+            json={"model": ollama["modell"], "messages": [{"role": "user", "content": inhalt}], "stream": False,
+                  "think": False, "format": form, "options": optionen, "keep_alive": "10m"},
+            timeout=(10, WARTEN_SEKUNDEN),
+        )
+    except requests.ConnectionError as e:
+        raise OllamaNichtErreichbar(f"Ollama nicht erreichbar: {e}") from e
+    except requests.Timeout as e:
+        raise UnbrauchbareAntwort(f"keine Antwort nach {WARTEN_SEKUNDEN} s") from e
+    if antwort.status_code >= 400:
+        raise UnbrauchbareAntwort(f"Ollama antwortet mit {antwort.status_code}: {antwort.text[:200]}")
+    try:
+        daten = antwort.json()
+        if daten.get("done_reason") == "length":
+            raise UnbrauchbareAntwort(f"Antwort nach {ANTWORT_HOECHSTENS_TOKEN} Token abgeschnitten")
         ergebnis = json.loads(daten["message"].get("content", ""))
-    except json.JSONDecodeError:
-        ergebnis = {}
+    except (ValueError, KeyError, TypeError) as e:
+        raise UnbrauchbareAntwort(f"Antwort nicht lesbar: {e}") from e
+    if not isinstance(ergebnis, dict):
+        raise UnbrauchbareAntwort("Antwort ist kein JSON-Objekt")
     return ergebnis, round(time.monotonic() - beginn, 1)
 
 
@@ -267,9 +301,12 @@ def main():
     rang = {b: i for i, b in enumerate(einst["reihenfolge"])}
     einheiten.sort(key=lambda e: (rang.get(e["bereich"], len(rang)), e["von"]))
     erledigt = {p.name.removesuffix(".json") for p in ziel.glob("*.json")}
+    fehler_pfad = daten / "anreicherung-fehler.json"
+    fehler = json.loads(fehler_pfad.read_text(encoding="utf-8")) if fehler_pfad.exists() else {}
+    ausgelassen = {k for k, f in fehler.items() if f.get("versuche", 0) >= FEHLVERSUCHE and k not in erledigt}
     bereit, wartet = [], 0
     for e in einheiten:
-        if e["kennung"] in erledigt:
+        if e["kennung"] in erledigt or e["kennung"] in ausgelassen:
             continue
         namen = [Path(bild["datei"]).name for b in e["beitraege"] for bild in b["bilder"] if bild["typ"] in BILDTYPEN]
         if all(n in abgeschrieben for n in namen):
@@ -281,6 +318,9 @@ def main():
         print(f"Nur Bereich {', '.join(args.bereich)}: {len(bereit)} bereit")
     print(f"{len(einheiten)} Einheiten: {len(erledigt)} angereichert, {len(bereit)} bereit, "
           f"{wartet} warten auf Abschriften. Kopfzeilen, die ausgeblendet werden: {len(kopf)}")
+    if fehler:
+        print(f"Mit Fehlern: {len(fehler)}, davon nach {FEHLVERSUCHE} Läufen ausgelassen: {len(ausgelassen)} "
+              f"(Liste in {fehler_pfad})")
     if args.stand or not bereit:
         return
 
@@ -293,7 +333,7 @@ def main():
     stoppdatei = daten / "stopp"
     stoppdatei.unlink(missing_ok=True)
     ende = time.monotonic() + args.minuten * 60 if args.minuten else None
-    anzahl, sekunden, gezeigt = 0, 0.0, []
+    anzahl, sekunden, gezeigt, hintereinander = 0, 0.0, [], 0
     for einheit in bereit:
         if args.hoechstens and anzahl >= args.hoechstens:
             break
@@ -317,9 +357,34 @@ def main():
         mit_lesefassung = (einheit["art"] in ("zettel", "notiz") and worte <= LESEFASSUNG_BIS_WOERTER
                            and (len(eigener_text(einheit).split()) >= LESEFASSUNG_AB_WOERTER
                                 or hat_bildtext(einheit, abschriften, kopf)))
-        roh, dauer = frage_modell(konf, anweisung(einheit, text, einst, mit_lesefassung),
-                                  schema(einheit, einst, mit_lesefassung))
-        ergebnis, gruende = pruefe(einheit, roh, text, einst)
+        inhalt, form = anweisung(einheit, text, einst, mit_lesefassung), schema(einheit, einst, mit_lesefassung)
+        try:
+            try:
+                roh, dauer = frage_modell(konf, inhalt, form)
+            except OllamaNichtErreichbar as e:
+                # Ollama kurz weg, etwa nach einem Neustart: einmal warten, dann aufgeben, ohne die Einheit zu belasten
+                print(f"  {e}; neuer Versuch in 30 s", flush=True)
+                time.sleep(30)
+                roh, dauer = frage_modell(konf, inhalt, form)
+            except UnbrauchbareAntwort as e1:
+                print(f"  Fehler bei {einheit['kennung']}: {e1}; neuer Versuch gegen Schleifen", flush=True)
+                roh, dauer = frage_modell(konf, inhalt, form, gegen_schleife=True)
+            ergebnis, gruende = pruefe(einheit, roh, text, einst)
+        except OllamaNichtErreichbar as e:
+            raise SystemExit(f"{e}. Lauf beendet, die Einheiten bleiben offen.") from None
+        except Exception as e:  # noqa: BLE001 — eine Einheit darf den Lauf nicht beenden
+            eintrag = fehler.setdefault(einheit["kennung"], {"versuche": 0, "bereich": einheit["bereich"]})
+            eintrag.update(versuche=eintrag["versuche"] + 1, meldung=f"{type(e).__name__}: {e}"[:300],
+                           zuletzt=time.strftime("%Y-%m-%d %H:%M"))
+            fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(f"  Einheit {einheit['kennung']} übersprungen ({eintrag['versuche']}. Fehlversuch): "
+                  f"{eintrag['meldung']}", flush=True)
+            hintereinander += 1
+            if hintereinander >= HINTEREINANDER_HOECHSTENS:
+                raise SystemExit(f"{hintereinander} Einheiten hintereinander gescheitert, Lauf beendet. "
+                                 "Läuft Ollama noch?") from None
+            continue
+        hintereinander = 0
         ergebnis.update(sekunden=dauer, gruende=gruende, modell=konf["ollama"]["modell"])
         (ziel / f"{einheit['kennung']}.json").write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1),
                                                          encoding="utf-8")
