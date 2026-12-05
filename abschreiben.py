@@ -12,6 +12,10 @@ Was schon abgeschrieben ist, wird übersprungen. Ein neuer Aufruf macht dort wei
 Reihenfolge: nach der Liste der Bereiche in config.toml ([abschrift] reihenfolge), innerhalb eines
 Bereichs die ältesten zuerst. Videos und animierte Bilder werden übersprungen.
 
+Scheitert ein Bild zweimal, meist weil das Modell bei gleichförmigem Inhalt (Tabellen, Listen, Netzpläne)
+in eine Schleife gerät, folgt in einem späteren Lauf ein dritter Versuch nur mit Beschreibung und den
+wichtigsten Textstellen. Scheitert auch der, bleibt das Bild ausgelassen (abschrift-fehler.json, versuche 3).
+
 Anhalten: Datei DATEN/stopp anlegen, dann endet der Lauf nach dem laufenden Bild.
 Temperatur: Erreicht eine Grafikkarte temperatur_pause, wartet das Programm zwischen zwei Bildern,
 bis alle Karten unter temperatur_weiter liegen.
@@ -48,6 +52,15 @@ ANWEISUNG = (
     "2. beschreibung: Ein Satz auf Deutsch, was das Bild zeigt, etwa „Folie zum Cashflow“, „Tafelbild mit "
     "einem Schema zu Kommunikation“, „Foto eines Waldwegs“."
 )
+BESCHREIBUNG = (
+    "Das Bild stammt aus einem persönlichen Zettelkasten. Eine vollständige Abschrift ist bei diesem Bild "
+    "gescheitert, weil sich Inhalte wiederholen, etwa Tabellen, Listen oder Netzpläne.\n"
+    "1. abschrift: Nur die wichtigsten Textstellen wörtlich, etwa Überschrift, Titel, Beschriftungen oder "
+    "einzelne Kennzahlen, höchstens fünf Zeilen. Keine Tabellen, keine Listen, nichts wiederholen.\n"
+    "2. beschreibung: Drei bis fünf Sätze auf Deutsch: was das Bild zeigt, wie es aufgebaut ist und worum "
+    "es inhaltlich geht."
+)
+AUSZUG = "[Auszug der wichtigsten Textstellen, keine vollständige Abschrift]"
 SCHEMA = {
     "type": "object",
     "properties": {"abschrift": {"type": "string"}, "beschreibung": {"type": "string"}},
@@ -93,18 +106,22 @@ class Wiederholung(RuntimeError):
     """Das Modell verfängt sich bei diesem Bild in einer Schleife; liegt am Bild, nicht an Ollama."""
 
 
-def frage_bildmodell(konf, bild_b64, gegen_schleife=False):
+def frage_bildmodell(konf, bild_b64, gegen_schleife=False, nur_beschreibung=False):
     ollama = konf["ollama"]
     optionen = {"temperature": 0}
     if gegen_schleife:
         # etwas Zufall und eine Strafe für Wiederholungen, damit das Modell aus der Schleife herausfindet
         optionen = {"temperature": 0.3, "repeat_penalty": 1.15}
+    if nur_beschreibung:
+        # dritter Versuch: kurze Antwort, damit gleichförmiger Inhalt keine Schleife mehr auslöst
+        optionen = {"temperature": 0.2, "repeat_penalty": 1.15, "num_predict": 600}
     beginn = time.monotonic()
     antwort = requests.post(
         f"{ollama['adresse']}/api/chat",
         json={
             "model": ollama["bildmodell"],
-            "messages": [{"role": "user", "content": ANWEISUNG, "images": [bild_b64]}],
+            "messages": [{"role": "user", "content": BESCHREIBUNG if nur_beschreibung else ANWEISUNG,
+                          "images": [bild_b64]}],
             "stream": False,
             "think": False,
             "format": SCHEMA,
@@ -161,11 +178,20 @@ def main():
     bilder = bilder_der_reihe_nach(daten, einst["reihenfolge"])
     fehler_pfad = daten / "abschrift-fehler.json"
     fehler = json.loads(fehler_pfad.read_text(encoding="utf-8")) if fehler_pfad.exists() else {}
+    # Einträge zu Bildern, die inzwischen doch abgeschrieben sind, aus der Fehlerliste nehmen
+    veraltet = [n for n in fehler if (ziel / f"{n}.json").exists()]
+    if veraltet and not args.stand:
+        for n in veraltet:
+            del fehler[n]
+        fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"{len(veraltet)} erledigte Einträge aus {fehler_pfad.name} entfernt")
     offen = [b for b in bilder if not (ziel / f"{b[0]}.json").exists()
-             and fehler.get(b[0], {}).get("versuche", 0) < 2]
+             and fehler.get(b[0], {}).get("versuche", 0) < 3]
     if fehler:
-        print(f"Bilder mit Fehlern: {len(fehler)}, davon nach zwei Versuchen ausgelassen: "
-              f"{sum(1 for f in fehler.values() if f['versuche'] >= 2)} (Liste in {fehler_pfad})")
+        aktiv = {n: f for n, f in fehler.items() if n not in veraltet}
+        print(f"Bilder mit Fehlern: {len(aktiv)}, davon nur noch Beschreibung: "
+              f"{sum(1 for f in aktiv.values() if f['versuche'] == 2)}, ganz ausgelassen: "
+              f"{sum(1 for f in aktiv.values() if f['versuche'] >= 3)} (Liste in {fehler_pfad})")
 
     stand = Counter(b[3] for b in offen)
     fertig = sum(1 for b in bilder if (ziel / f"{b[0]}.json").exists())
@@ -204,28 +230,52 @@ def main():
             if bild_b64 is None:
                 (ziel / f"{name}.json").write_text(json.dumps({"uebersprungen": "animiert"}), encoding="utf-8")
                 continue
-            try:
-                ergebnis = frage_bildmodell(konf, bild_b64)
-            except (RuntimeError, requests.RequestException) as e1:
-                # Zweiter Versuch mit kleinerem Bild, bei einer Schleife zusätzlich gegen Wiederholungen;
-                # scheitert auch der, wird das Bild vermerkt und übersprungen.
-                schleife = isinstance(e1, Wiederholung)
-                print(f"  Fehler bei {name}: {e1}; neuer Versuch mit 1000 Pixeln"
-                      + (" und Wiederholungsstrafe" if schleife else ""), flush=True)
+            if fehler.get(name, {}).get("versuche", 0) >= 2:
+                # dritter Versuch: nur Beschreibung und wichtigste Textstellen, kleineres Bild
                 try:
-                    ergebnis = frage_bildmodell(konf, verkleinert(archive[archiv].read(datei), 1000), schleife)
-                except (RuntimeError, requests.RequestException) as e2:
-                    eintrag = fehler.setdefault(name, {"versuche": 0, "datei": datei, "bereich": bereich})
-                    eintrag.update(versuche=eintrag["versuche"] + 1, meldung=str(e2)[:300])
-                    fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
-                    if isinstance(e2, Wiederholung):
-                        # liegt am Bild: nicht als Ausfall von Ollama zählen, sondern weitermachen
+                    ergebnis = frage_bildmodell(konf, verkleinert(archive[archiv].read(datei), 1000),
+                                                nur_beschreibung=True)
+                except (RuntimeError, requests.RequestException) as e3:
+                    print(f"  Beschreibung von {name} gescheitert: {e3}", flush=True)
+                    if isinstance(e3, Wiederholung):
+                        # liegt am Bild: endgültig auslassen
+                        fehler[name].update(versuche=3, meldung=str(e3)[:300])
+                        fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
                         continue
+                    # sonst vermutlich Ollama: nicht gegen das Bild zählen
                     hintereinander += 1
                     if hintereinander >= 5:
                         print("Fünf Fehler hintereinander, Lauf beendet. Läuft Ollama noch?")
                         break
                     continue
+                if ergebnis["abschrift"].strip():
+                    ergebnis["abschrift"] = f"{AUSZUG}\n{ergebnis['abschrift']}"
+                ergebnis["verfahren"] = "beschreibung"
+                del fehler[name]
+                fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
+            else:
+                try:
+                    ergebnis = frage_bildmodell(konf, bild_b64)
+                except (RuntimeError, requests.RequestException) as e1:
+                    # Zweiter Versuch mit kleinerem Bild, bei einer Schleife zusätzlich gegen Wiederholungen;
+                    # scheitert auch der, wird das Bild vermerkt und übersprungen.
+                    schleife = isinstance(e1, Wiederholung)
+                    print(f"  Fehler bei {name}: {e1}; neuer Versuch mit 1000 Pixeln"
+                          + (" und Wiederholungsstrafe" if schleife else ""), flush=True)
+                    try:
+                        ergebnis = frage_bildmodell(konf, verkleinert(archive[archiv].read(datei), 1000), schleife)
+                    except (RuntimeError, requests.RequestException) as e2:
+                        eintrag = fehler.setdefault(name, {"versuche": 0, "datei": datei, "bereich": bereich})
+                        eintrag.update(versuche=eintrag["versuche"] + 1, meldung=str(e2)[:300])
+                        fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
+                        if isinstance(e2, Wiederholung):
+                            # liegt am Bild: nicht als Ausfall von Ollama zählen, sondern weitermachen
+                            continue
+                        hintereinander += 1
+                        if hintereinander >= 5:
+                            print("Fünf Fehler hintereinander, Lauf beendet. Läuft Ollama noch?")
+                            break
+                        continue
             hintereinander = 0
             ergebnis.update(modell=konf["ollama"]["bildmodell"], bereich=bereich, datei=datei)
             (ziel / f"{name}.json").write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8")
