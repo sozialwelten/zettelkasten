@@ -215,10 +215,10 @@ def schreibe_alle(args, fertig, anreicherungen, abschriften, kopf, vault, regist
         if bereich in args.ohne_bereich:
             ausgelassen[bereich] += 1
             continue
-        ziel = ablage(einheit, bereich)
-        if args.probe and je_bereich[ziel] >= args.probe:
+        zielordner = ablage(einheit, bereich)
+        if args.probe and je_bereich[zielordner] >= args.probe:
             continue
-        ordner = vault / ziel
+        ordner = vault / zielordner
         ordner.mkdir(parents=True, exist_ok=True)
         eigen = "\n".join(b["text"] for b in einheit["beitraege"] if b["text"])
         name = dateiname(trenne_woerter(anreicherung["titel"], einheit, eigen))
@@ -236,8 +236,8 @@ def schreibe_alle(args, fertig, anreicherungen, abschriften, kopf, vault, regist
         pfad.write_text(inhalt, encoding="utf-8")
         zeit = datetime.fromisoformat(einheit["von"]).timestamp()
         os.utime(pfad, (zeit, zeit))
-        je_bereich[ziel] += 1
-        geschrieben[ziel] += 1
+        je_bereich[zielordner] += 1
+        geschrieben[zielordner] += 1
         if not args.probe:
             register[einheit["kennung"]] = str(pfad.relative_to(vault))
 
