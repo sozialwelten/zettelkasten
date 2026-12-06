@@ -104,7 +104,7 @@ Handschrift liest das lokale Bildmodell nicht zuverlässig genug. Die Karten wer
 | direkt | Gespräch per Direktnachricht | Gespräch/Direkt |
 | geteilt | Retweets eines Monats (nur Twitter) | Gespräch/Geteilt |
 
-Im Vault liegt jede Notiz im Ordner ihres Bereichs. Ausnahme ist Twitter: Dort liegen die Notizen nach Konto unter `Twitter/`, etwa `Twitter/descriptiones`, und der Bereich steht nur in der Kopfzeile. Direktnachrichten von Twitter bleiben in `Gespräch/Direkt`.
+Im Vault liegt jede Notiz im Ordner ihres Bereichs. Ausnahme ist Twitter: Dort liegen die Notizen nach Konto unter `Twitter/`, etwa `Twitter/descriptiones`, und der Bereich steht nur in der Kopfzeile. Direktnachrichten von Twitter bleiben in `Gespräch/Direkt`. Der Ordner `Register/` gehört `register.py`: je Schublade eine Notiz mit den kennzeichnenden und den häufigsten Hashtags, bei Twitter dazu Zahl der Notizen und Zeitraum. Die Register sind Wegweiser, keine Zettel, und werden bei jedem Aufruf neu geschrieben.
 
 Ein Thread ist eine Einheit, ebenso ein Gespräch. Beiträge, deren Kette auf einen fremden Beitrag zurückgeht, gehören zu den Antworten, auch wenn sie im selben Gespräch stehen wie ein eigener Thread.
 
@@ -128,6 +128,7 @@ python3 einlesen.py --probe 3         zusätzlich je Bereich und Art 3 Beispieln
 .venv/bin/python schreiben.py --ohne-bereich ungeordnet   alles außer diesem Bereich schreiben
 .venv/bin/python umordnen.py --stand              zählen, welche geschriebenen Notizen umzögen, verwaiste suchen
 .venv/bin/python umordnen.py                      geschriebene Notizen in ihren heutigen Ordner verschieben
+.venv/bin/python register.py                      je Schublade ein Register mit Hashtags nach Register/
 ```
 
 Das Modell sieht keine Zeilen, die in sehr vielen Abschriften gleich vorkommen, etwa Folienköpfe. Vorgeschlagene Hashtags bleiben nur, wenn sie im Text oder in einer Abschrift vorkommen. Eine Lesefassung mit Zahlen, die im Zettel nicht stehen, wird verworfen.

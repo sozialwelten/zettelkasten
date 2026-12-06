@@ -12,7 +12,7 @@ der Name im Zielordner frei ist. Leer gewordene Ordner werden entfernt.
 Verwaist ist eine Notiz, die im Vault liegt, aber in keinem Eintrag von geschrieben.json steht, etwa nach
 einem abgebrochenen Schreiblauf. Ist sie Byte für Byte gleich einer eingetragenen Notiz, ist sie ein Doppel
 und wandert nach DATEN/verwaist/ (aus dem Vault heraus, nicht gelöscht). Alle anderen bleiben, wo sie sind;
-ihre Pfade stehen in DATEN/verwaist.txt. Der Ordner Zubehör und versteckte Ordner wie .obsidian zählen nicht.
+ihre Pfade stehen in DATEN/verwaist.txt. Die Ordner Zubehör und Register und versteckte Ordner wie .obsidian zählen nicht.
 """
 
 import argparse
@@ -26,6 +26,7 @@ from pathlib import Path
 
 from abschreiben import lade_konfiguration
 from einlesen import ANHAENGE
+from register import REGISTER
 from schreiben import ablage, freier_pfad, speichere_register
 
 
@@ -39,7 +40,7 @@ def pruefsumme(pfad):
 def notizen(vault):
     for pfad in vault.rglob("*.md"):
         teile = pfad.relative_to(vault).parts
-        if teile[0] == ANHAENGE or any(t.startswith(".") for t in teile):
+        if teile[0] in (ANHAENGE, REGISTER) or any(t.startswith(".") for t in teile):
             continue
         yield pfad
 
