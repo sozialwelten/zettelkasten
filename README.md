@@ -129,6 +129,7 @@ python3 einlesen.py --probe 3         zusätzlich je Bereich und Art 3 Beispieln
 .venv/bin/python umordnen.py --stand              zählen, welche geschriebenen Notizen umzögen, verwaiste suchen
 .venv/bin/python umordnen.py                      geschriebene Notizen in ihren heutigen Ordner verschieben
 .venv/bin/python register.py                      je Schublade ein Register mit Hashtags nach Register/
+.venv/bin/python einordnen.py --aus Verein --plattform mastodon   vom Modell gewählte Bereiche neu einordnen, etwa nach geänderten Beschreibungen
 ```
 
 Das Modell sieht keine Zeilen, die in sehr vielen Abschriften gleich vorkommen, etwa Folienköpfe. Vorgeschlagene Hashtags bleiben nur, wenn sie im Text oder in einer Abschrift vorkommen. Eine Lesefassung mit Zahlen, die im Zettel nicht stehen, wird verworfen.

@@ -5,7 +5,8 @@ Aufruf:
   .venv/bin/python umordnen.py             umziehen und DATEN/geschrieben.json nachführen
 
 Der Ordner einer Notiz kommt aus schreiben.ablage(): Twitter nach Konto unter Twitter/, alles andere nach
-Bereich. Verschoben wird innerhalb des Vaults, Inhalt und Änderungsdatum bleiben. Der Name folgt derselben Regel wie
+Bereich. Verschoben wird innerhalb des Vaults, Inhalt und Änderungsdatum bleiben. Einzige Ausnahme: Stand der alte
+Ordner als Bereich vorn in der Kopfzeile, wird dort der neue Bereich eingesetzt. Der Name folgt derselben Regel wie
 beim Schreiben: Ein Datum, das nur wegen eines Gleichstands im alten Ordner angehängt war, fällt weg, wenn
 der Name im Zielordner frei ist. Leer gewordene Ordner werden entfernt.
 
@@ -43,6 +44,22 @@ def notizen(vault):
         if teile[0] in (ANHAENGE, REGISTER) or any(t.startswith(".") for t in teile):
             continue
         yield pfad
+
+
+def kopf_nachfuehren(pfad, alter_bereich, bereich):
+    """Steht der alte Ordner als Bereich vorn in der Kopfzeile, kommt der neue Bereich hinein.
+
+    Das betrifft neu eingeordnete Notizen (einordnen.py), bei denen Ordner und Bereich übereinstimmten. Das
+    Änderungsdatum bleibt das des ersten Beitrags.
+    """
+    if alter_bereich == bereich:
+        return
+    text = pfad.read_text(encoding="utf-8")
+    if not text.startswith(f"{alter_bereich} · "):
+        return
+    zeit = pfad.stat().st_mtime
+    pfad.write_text(f"{bereich} · " + text[len(alter_bereich) + 3:], encoding="utf-8")
+    os.utime(pfad, (zeit, zeit))
 
 
 def verwaiste(vault, register, daten, stand):
@@ -114,6 +131,7 @@ def main():
             # ein Datum, das nur wegen eines Namensgleichstands im alten Ordner dazukam, fällt weg, wenn es geht
             neu = freier_pfad(ordner, DATUM_ZUSATZ.sub("", alt.stem), einheit["von"])
             os.rename(alt, neu)  # im selben Dateisystem: Änderungsdatum bleibt
+            kopf_nachfuehren(neu, von, bereich)
             register[kennung] = str(neu.relative_to(vault))
             quellen.add(alt.parent)
             if n % 2000 == 0:

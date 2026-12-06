@@ -48,10 +48,10 @@ kopfzeile_ab = 25                        # Zeilen, die in so vielen Abschriften 
 [anreicherung.bereiche]
 Hauptbuch = "Buchhaltung, Bilanzbuchhaltung, DATEV, Steuern, Kaufmännisches, Hotellerie, Beruf und Berufsausbildung; Rechtsfragen der Berufspraxis wie Arbeitsvertragsrecht, Handelsrecht, HGB und Steuerrecht; Wirtschaft, Märkte und Finanzen, auch aus Zeitungsnotizen"
 Analytics = "Programmierung, KI, SQL, Python, Data Analytics, quantitative Sozialwissenschaft; Linux, Server, Selbsthosting, Werkzeuge und Technik, Podcast-Technik, Amateurfunk"
-Soziologie = "Soziologie und Gesellschaftstheorie im akademischen Sinn, etwa Systemtheorie, Luhmann, Baecker, Mauss, Gabe, Kommunikation; Kommunikation zwischen Unbekannten (KzU), Trialog, Bedingungen und Ermöglichungsbedingungen; Studium der Sozialökonomie; das Fediverse als Forschungsgegenstand; Zeitdiagnose zu Politik und Gesellschaft, auch aus Zeitungsnotizen"
-Verein = "Vereinswesen und Vereinsrecht, Anoxinon, c-base, CCC, Demos, Ehrenamt, Betrieb von Fediverse-Instanzen für Vereine und Gruppen; Engagement vor Ort wie Fedi-Stammtisch, Glocal, Köln-Kalk"
+Soziologie = "Soziologie und Gesellschaftstheorie im akademischen Sinn, etwa Systemtheorie, Luhmann, Baecker, Mauss, Gabe, Kommunikation; Kommunikation zwischen Unbekannten (KzU), Trialog, Bedingungen und Ermöglichungsbedingungen; Studium der Sozialökonomie; das Fediverse als Forschungsgegenstand; Zeitdiagnose zu Politik und Gesellschaft, auch aus Zeitungsnotizen; soziologische Deutung lokaler Beobachtungen (Glocal), wenn der Zettel einen eigenen Gedanken dazu enthält"
+Verein = "Vereinswesen und Vereinsrecht, Anoxinon, c-base, CCC, Demos, Ehrenamt, Betrieb von Fediverse-Instanzen für Vereine und Gruppen; Engagement vor Ort wie der Fedi-Stammtisch"
 Waldbau = "Jagd, Jagdschein, Waffenkunde, Natur, Bäume, Pilze, Kräuter"
-Oikos = "Persönliches, Termine, Wohnen, Ausflüge, Konsum, Freizeit, Reisen, persönliche Reflexion und Planung"
+Oikos = "Persönliches, Termine, Wohnen, Ausflüge, Konsum, Freizeit, Reisen, persönliche Reflexion und Planung; Glocal: lokale Fotos und Beobachtungen aus der Nachbarschaft und von Spaziergängen, etwa in Köln-Kalk oder Berlin"
 Recht = "juristische Grundlagen aus dem Jurastudium: Zivilrecht, Römische Rechtsgeschichte, Öffentliches Recht und Grundrechte, Strafrecht, Rechtsphilosophie, Rechtsgeschichte"
 ungeordnet = "passt in keinen der anderen Bereiche sicher"
 
