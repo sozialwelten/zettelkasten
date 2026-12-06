@@ -4,6 +4,9 @@ Aufruf:
   .venv/bin/python schreiben.py --probe 3         je Bereich 3 Notizen nach DATEN/probe-vault/, der Vault bleibt unberührt
   .venv/bin/python schreiben.py                   alle fertigen Einheiten in den Vault schreiben
   .venv/bin/python schreiben.py --stand           nur zählen
+  .venv/bin/python schreiben.py --ohne-bereich ungeordnet
+                                                  alles außer diesem Bereich schreiben (mehrfach möglich),
+                                                  etwa solange ein Bereich noch neu eingeordnet wird
   .venv/bin/python schreiben.py --probe 3 --roh --plattform twitter
                                                   Probe ohne Anreicherung, Titel aus den ersten Wörtern;
                                                   zeigt den Aufbau, bevor das Modell gelaufen ist
@@ -21,7 +24,11 @@ Aufbau einer Notiz:
   die Hashtags: zuerst meine, dann die vom Modell ergänzten; Doppel, die sich nur in Groß- und
   Kleinschreibung unterscheiden, nur einmal
 
-Dateiname: der Titel aus der Anreicherung. Gibt es ihn im Bereich schon, kommt das Datum dazu.
+Ordner: der Bereich. Twitter-Notizen liegen nach Konto unter Twitter/, etwa Twitter/descriptiones; der
+Bereich steht bei ihnen nur in der Kopfzeile. Direktnachrichten bleiben in Gespräch/Direkt. Schon
+geschriebene Notizen zieht umordnen.py um, wenn sich diese Regel ändert.
+
+Dateiname: der Titel aus der Anreicherung. Gibt es ihn im Ordner schon, kommt das Datum dazu.
 Das Änderungsdatum jeder Notiz wird auf das Datum des ersten Beitrags gesetzt, damit Obsidian auch
 chronologisch sortieren kann. Bilder kommen einmal nach Zubehör/ im Vault.
 """
@@ -40,6 +47,32 @@ from anreichern import kopfzeilen, lies_abschriften, ohne_kopf, trenne_woerter
 from einlesen import ANHAENGE
 
 VERBOTEN = re.compile(r'[\\/:*?"<>|#^\[\]]')
+TWITTER_ORDNER = "Twitter"
+
+
+def ablage(einheit, bereich):
+    """Ordner der Notiz im Vault: Twitter nach Konto, Direktnachrichten und alles andere nach Bereich."""
+    if einheit.get("plattform") == "twitter" and einheit["art"] != "direkt":
+        return f"{TWITTER_ORDNER}/{einheit['konto']}"
+    return bereich
+
+
+def freier_pfad(ordner, name, von):
+    """Pfad für eine neue Notiz: der Name, bei Gleichstand mit Datum, dann mit laufender Nummer."""
+    pfad = ordner / f"{name}.md"
+    if pfad.exists():
+        pfad = ordner / f"{name} ({datetime.fromisoformat(von):%d.%m.%Y}).md"
+    nr = 2
+    while pfad.exists():
+        pfad = ordner / f"{name} ({datetime.fromisoformat(von):%d.%m.%Y}) {nr}.md"
+        nr += 1
+    return pfad
+
+
+def speichere_register(pfad, register):
+    neu = pfad.with_suffix(".json.neu")
+    neu.write_text(json.dumps(register, ensure_ascii=False, indent=0), encoding="utf-8")
+    neu.replace(pfad)
 
 
 def dateiname(titel):
@@ -128,6 +161,8 @@ def main():
     parser.add_argument("--stand", action="store_true", help="nur zählen")
     parser.add_argument("--roh", action="store_true", help="mit --probe: auch Einheiten ohne Anreicherung")
     parser.add_argument("--plattform", choices=["mastodon", "twitter", "karte"], help="nur Einheiten dieser Plattform")
+    parser.add_argument("--ohne-bereich", action="append", default=[], metavar="BEREICH",
+                        help="Einheiten dieses Bereichs auslassen; sie bleiben fertig und kommen beim nächsten Lauf")
     args = parser.parse_args()
     if args.roh and not args.probe:
         raise SystemExit("--roh geht nur zusammen mit --probe.")
@@ -150,29 +185,44 @@ def main():
 
     abschriften = lies_abschriften(daten / "abschriften")
     kopf = kopfzeilen(abschriften, konf["anreicherung"].get("kopfzeile_ab", 25))
-    je_bereich = Counter()
+    je_bereich, ausgelassen = Counter(), Counter()
     archive = {}
     (vault / ANHAENGE).mkdir(parents=True, exist_ok=True)
     geschrieben = defaultdict(int)
+    try:
+        schreibe_alle(args, fertig, anreicherungen, abschriften, kopf, vault, register, archive,
+                      je_bereich, ausgelassen, geschrieben)
+    finally:
+        # auch nach einem Abbruch, sonst liegen geschriebene Notizen ohne Eintrag im Vault
+        for z in archive.values():
+            z.close()
+        if not args.probe:
+            speichere_register(register_pfad, register)
+    print(f"{sum(geschrieben.values())} Notizen nach {vault}: "
+          + ", ".join(f"{b} {n}" for b, n in sorted(geschrieben.items())))
+    if ausgelassen:
+        print("ausgelassen: " + ", ".join(f"{b} {n}" for b, n in sorted(ausgelassen.items())))
+
+
+def schreibe_alle(args, fertig, anreicherungen, abschriften, kopf, vault, register, archive,
+                  je_bereich, ausgelassen, geschrieben):
     for einheit in sorted(fertig, key=lambda e: e["von"]):
         if einheit["kennung"] in anreicherungen:
             anreicherung = json.loads(anreicherungen[einheit["kennung"]].read_text(encoding="utf-8"))
         else:
             anreicherung = {"titel": einheit.get("titel") or roh_titel(einheit), "hashtags_neu": [], "lesefassung": ""}
         bereich, inhalt = als_notiz(einheit, anreicherung, abschriften, kopf)
-        if args.probe and je_bereich[bereich] >= args.probe:
+        if bereich in args.ohne_bereich:
+            ausgelassen[bereich] += 1
             continue
-        ordner = vault / bereich
+        ziel = ablage(einheit, bereich)
+        if args.probe and je_bereich[ziel] >= args.probe:
+            continue
+        ordner = vault / ziel
         ordner.mkdir(parents=True, exist_ok=True)
         eigen = "\n".join(b["text"] for b in einheit["beitraege"] if b["text"])
         name = dateiname(trenne_woerter(anreicherung["titel"], einheit, eigen))
-        pfad = ordner / f"{name}.md"
-        if pfad.exists():
-            pfad = ordner / f"{name} ({datetime.fromisoformat(einheit['von']):%d.%m.%Y}).md"
-        nr = 2
-        while pfad.exists():
-            pfad = ordner / f"{name} ({datetime.fromisoformat(einheit['von']):%d.%m.%Y}) {nr}.md"
-            nr += 1
+        pfad = freier_pfad(ordner, name, einheit["von"])
         for b in einheit["beitraege"]:
             for bild in b["bilder"]:
                 ziel = vault / ANHAENGE / Path(bild["datei"]).name
@@ -186,16 +236,10 @@ def main():
         pfad.write_text(inhalt, encoding="utf-8")
         zeit = datetime.fromisoformat(einheit["von"]).timestamp()
         os.utime(pfad, (zeit, zeit))
-        je_bereich[bereich] += 1
-        geschrieben[bereich] += 1
+        je_bereich[ziel] += 1
+        geschrieben[ziel] += 1
         if not args.probe:
             register[einheit["kennung"]] = str(pfad.relative_to(vault))
-    for z in archive.values():
-        z.close()
-    if not args.probe:
-        register_pfad.write_text(json.dumps(register, ensure_ascii=False, indent=0), encoding="utf-8")
-    print(f"{sum(geschrieben.values())} Notizen nach {vault}: "
-          + ", ".join(f"{b} {n}" for b, n in sorted(geschrieben.items())))
 
 
 if __name__ == "__main__":
