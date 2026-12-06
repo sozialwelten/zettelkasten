@@ -127,7 +127,7 @@ python3 einlesen.py --probe 3         zusätzlich je Bereich und Art 3 Beispieln
 
 Das Modell sieht keine Zeilen, die in sehr vielen Abschriften gleich vorkommen, etwa Folienköpfe. Vorgeschlagene Hashtags bleiben nur, wenn sie im Text oder in einer Abschrift vorkommen. Eine Lesefassung mit Zahlen, die im Zettel nicht stehen, wird verworfen.
 
-Die Abschrift schreibt je Bild eine JSON-Datei nach `DATEN/abschriften/` und macht beim nächsten Aufruf dort weiter. Anhalten mit der Datei `DATEN/stopp`, nach dem laufenden Bild. Zwischen zwei Bildern wartet sie, wenn eine Grafikkarte zu heiß wird.
+Die Abschrift schreibt je Bild eine JSON-Datei nach `DATEN/abschriften/` und macht beim nächsten Aufruf dort weiter. Anhalten mit der Datei `DATEN/stopp`, nach dem laufenden Bild. Zwischen zwei Bildern wartet sie, wenn eine Grafikkarte zu heiß wird. Abschrift und Anreicherung nutzen dieselbe Sperre wie der Tagesbetrieb des Lesesaals (`/mnt/daten/lesesaal/tagesbetrieb.lock`), damit nicht zwei Programme gleichzeitig ein Modell auf die Grafikkarten laden. Ist sie belegt, enden beide mit Exit-Code 5, und der Dirigent versucht es später erneut.
 
 Pfade und die Bereiche der thematischen Konten stehen in `config.toml`.
 

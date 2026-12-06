@@ -38,6 +38,7 @@ import argparse
 import fcntl
 import json
 import re
+import sys
 import time
 from collections import Counter
 from pathlib import Path
@@ -328,7 +329,10 @@ def main():
     try:
         fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        raise SystemExit("Der Tagesbetrieb des Lesesaals oder die Abschrift läuft, die Grafikkarten sind belegt.") from None
+        # Exit-Code 5: Sperre belegt, der Dirigent wartet und versucht es erneut
+        print("Die Sperre des Lesesaals ist belegt, die Grafikkarten sind in Gebrauch. Später noch einmal.",
+              file=sys.stderr)
+        sys.exit(5)
 
     stoppdatei = daten / "stopp"
     stoppdatei.unlink(missing_ok=True)
