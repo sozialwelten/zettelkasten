@@ -259,13 +259,18 @@ def lies_twitter(archiv, namen, konf):
         e["titel"] = f"Geteilt im {MONATE[int(m) - 1]} {jahr} (@{konto})"
         einheiten.append(e)
 
-    # Direktnachrichten je Gespräch und Monat
+    # Direktnachrichten je Gespräch und Monat. Ein Archiv kann dasselbe Gespräch in mehreren Einträgen
+    # führen (gesehen bei @adloquii, November 2017); sie werden über die conversationId zusammengeführt,
+    # sonst entstünden zwei Einheiten mit derselben Kennung.
+    gespraeche = {}
     for quelle, medien in ((dms, dm_medien), (gruppen_dms, gruppe_medien)):
         for eintrag in quelle:
             g = eintrag.get("dmConversation", eintrag)
-            titel = ""
-            je_monat = defaultdict(list)
-            beteiligte = set()
+            schluessel = g.get("conversationId", "?")
+            gespraech = gespraeche.setdefault(schluessel, {"titel": "", "je_monat": defaultdict(list),
+                                                           "beteiligte": set()})
+            je_monat, beteiligte = gespraech["je_monat"], gespraech["beteiligte"]
+            titel = gespraech["titel"]
             for m in g.get("messages", []):
                 if "conversationNameUpdate" in m:
                     titel = m["conversationNameUpdate"].get("name", titel)
@@ -290,13 +295,17 @@ def lies_twitter(archiv, namen, konf):
                 elif not absender.startswith("Konto") and not klar:
                     absender = "@" + absender
                 je_monat[f"{zeit:%Y-%m}"].append(beitrag(n["id"], zeit, text, bilder=bilder, absender=absender))
-            partner = [{"name": (namen[b] if b in eigene_namen else "@" + namen[b]) if b in namen else f"Konto {b}",
-                        "href": ""} for b in sorted(beteiligte)]
-            for monat, teile in je_monat.items():
-                e = einheit(f"dm-{g.get('conversationId', '?')}-{monat}", "direkt", teile, partner=partner)
-                if titel:
-                    e["gruppenname"] = titel
-                einheiten.append(e)
+            gespraech["titel"] = titel
+    for schluessel, gespraech in gespraeche.items():
+        partner = [{"name": (namen[b] if b in eigene_namen else "@" + namen[b]) if b in namen else f"Konto {b}",
+                    "href": ""} for b in sorted(gespraech["beteiligte"])]
+        for monat, teile in gespraech["je_monat"].items():
+            gesehen = set()
+            teile = [t for t in teile if not (t["id"] in gesehen or gesehen.add(t["id"]))]
+            e = einheit(f"dm-{schluessel}-{monat}", "direkt", teile, partner=partner)
+            if gespraech["titel"]:
+                e["gruppenname"] = gespraech["titel"]
+            einheiten.append(e)
     return konto, einheiten
 
 
