@@ -16,7 +16,7 @@ Gebaut sind alle Stufen bis zum Vault:
 
 Dazu kommen `twitter.py` für die Twitter-Archive und `karten.py` für Fotos physischer Karteikarten.
 
-Noch nicht gebaut: Querverweise, Colloquium-Notizen, Zufallsfunde.
+Noch nicht gebaut: Querverweise, Zufallsfunde.
 
 Der Vault bekommt nur fertige Notizen. Erst wenn eine Einheit abgeschrieben, zugeordnet und verschlagwortet ist, wird sie geschrieben, und danach rührt das Programm sie nicht mehr an.
 
@@ -104,7 +104,7 @@ Handschrift liest das lokale Bildmodell nicht zuverlässig genug. Die Karten wer
 | direkt | Gespräch per Direktnachricht | Gespräch/Direkt |
 | geteilt | Retweets eines Monats (nur Twitter) | Gespräch/Geteilt |
 
-Im Vault liegt jede Notiz im Ordner ihres Bereichs. Ausnahme ist Twitter: Dort liegen die Notizen nach Konto unter `Twitter/`, etwa `Twitter/descriptiones`, und der Bereich steht nur in der Kopfzeile. Direktnachrichten von Twitter bleiben in `Gespräch/Direkt`. Der Ordner `Register/` gehört `register.py`: je Schublade eine Notiz mit den kennzeichnenden und den häufigsten Hashtags, bei Twitter dazu Zahl der Notizen und Zeitraum. Die Register sind Wegweiser, keine Zettel, und werden bei jedem Aufruf neu geschrieben.
+Im Vault liegt jede Notiz im Ordner ihres Bereichs. Ausnahme ist Twitter: Dort liegen die Notizen nach Konto unter `Twitter/`, etwa `Twitter/descriptiones`, und der Bereich steht nur in der Kopfzeile. Direktnachrichten von Twitter bleiben in `Gespräch/Direkt`. Der Ordner `Register/` gehört `register.py`: je Schublade eine Notiz mit den kennzeichnenden und den häufigsten Hashtags, bei Twitter dazu Zahl der Notizen und Zeitraum. Die Register sind Wegweiser, keine Zettel, und werden bei jedem Aufruf neu geschrieben. Der Ordner `Colloquium/` hält die Zusammenfassungen der Folgen des Colloquium-Podcasts, kopiert von `colloquium.py` aus dem Haupt-Vault. Die Website colloquium.ifwo.eu gibt es nicht mehr; Links darauf in den Zetteln zeigen jetzt auf diese Notizen. Welche Hashtags die Folgen dabei bekommen, steht in `DATEN/colloquium_tags.tsv` und ist von Hand ausgewählt.
 
 Ein Thread ist eine Einheit, ebenso ein Gespräch. Beiträge, deren Kette auf einen fremden Beitrag zurückgeht, gehören zu den Antworten, auch wenn sie im selben Gespräch stehen wie ein eigener Thread.
 
@@ -130,6 +130,7 @@ python3 einlesen.py --probe 3         zusätzlich je Bereich und Art 3 Beispieln
 .venv/bin/python umordnen.py                      geschriebene Notizen in ihren heutigen Ordner verschieben
 .venv/bin/python register.py                      je Schublade ein Register mit Hashtags nach Register/
 .venv/bin/python einordnen.py --aus Verein --plattform mastodon   vom Modell gewählte Bereiche neu einordnen, etwa nach geänderten Beschreibungen
+.venv/bin/python colloquium.py                   Colloquium-Notizen übernehmen, Hashtags aus DATEN/colloquium_tags.tsv ergänzen, Links auf colloquium.ifwo.eu umbiegen (ohne --schreiben nur zeigen)
 ```
 
 Das Modell sieht keine Zeilen, die in sehr vielen Abschriften gleich vorkommen, etwa Folienköpfe. Vorgeschlagene Hashtags bleiben nur, wenn sie im Text oder in einer Abschrift vorkommen. Eine Lesefassung mit Zahlen, die im Zettel nicht stehen, wird verworfen.
