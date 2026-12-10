@@ -85,7 +85,7 @@ def bilder_der_reihe_nach(daten, reihenfolge):
                     if name in gesehen or bild["typ"] not in BILDTYPEN:
                         continue
                     gesehen.add(name)
-                    bilder.append((name, einheit["archiv"], bild["datei"], einheit["bereich"], b["zeit"]))
+                    bilder.append((name, bild.get("archiv", einheit["archiv"]), bild["datei"], einheit["bereich"], b["zeit"]))
     rang = {b: i for i, b in enumerate(reihenfolge)}
     bilder.sort(key=lambda e: (rang.get(e[3], len(rang)), e[4]))
     return bilder

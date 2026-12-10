@@ -227,12 +227,13 @@ def schreibe_alle(args, fertig, anreicherungen, abschriften, kopf, vault, regist
             for bild in b["bilder"]:
                 ziel = vault / ANHAENGE / Path(bild["datei"]).name
                 if not ziel.exists():
-                    if Path(einheit["archiv"]).is_dir():
-                        ziel.write_bytes((Path(einheit["archiv"]) / bild["datei"]).read_bytes())
+                    quelle = bild.get("archiv", einheit["archiv"])  # Bilder aus einem Nachtrag tragen ihr Archiv selbst
+                    if Path(quelle).is_dir():
+                        ziel.write_bytes((Path(quelle) / bild["datei"]).read_bytes())
                         continue
-                    if einheit["archiv"] not in archive:
-                        archive[einheit["archiv"]] = zipfile.ZipFile(einheit["archiv"])
-                    ziel.write_bytes(archive[einheit["archiv"]].read(bild["datei"]))
+                    if quelle not in archive:
+                        archive[quelle] = zipfile.ZipFile(quelle)
+                    ziel.write_bytes(archive[quelle].read(bild["datei"]))
         pfad.write_text(inhalt, encoding="utf-8")
         zeit = datetime.fromisoformat(einheit["von"]).timestamp()
         os.utime(pfad, (zeit, zeit))

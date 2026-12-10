@@ -22,6 +22,11 @@ verein = "Verein"
 waldbau = "Waldbau"
 oikos = "Oikos"
 
+# Neue Beiträge der Konten aus [bereiche] über die Schnittstelle holen (siehe holen.py). Je Konto liegt hier ein
+# Nachtrag mit dem, was seit dem jüngsten Export entstanden ist. Der Ordner muss unter [pfade] exporte liegen.
+[holen]
+ziel = "/home/apollon/Nextcloud/Backups/ifwo_mastodon/nachtrag"
+
 # Abfotografierte und abgeschriebene Karteikarten (siehe kartei.py und karten.py)
 [karten]
 ordner = "/mnt/daten/zettelkasten/karten"

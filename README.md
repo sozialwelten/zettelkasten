@@ -14,7 +14,7 @@ Gebaut sind alle Stufen bis zum Vault:
 4. `anreichern.py` lässt das Sprachmodell Titel, Bereich, zusätzliche Hashtags und eine Lesefassung vorschlagen und prüft sie.
 5. `schreiben.py` schreibt fertige Einheiten als Notizen in den Vault.
 
-Dazu kommen `twitter.py` für die Twitter-Archive und `karten.py` für Fotos physischer Karteikarten.
+`holen.py` zieht neue Beiträge zwischen zwei Exporten über die Schnittstelle nach. Dazu kommen `twitter.py` für die Twitter-Archive und `karten.py` für Fotos physischer Karteikarten.
 
 Noch nicht gebaut: Querverweise, Zufallsfunde.
 
@@ -50,6 +50,32 @@ Ein neuer Export ersetzt den alten. Vorher zeigt `exporte_pruefen.py`, ob im alt
 python3 exporte_pruefen.py ORDNER [ORDNER ...]          ältere gegen den neuesten Export je Konto
 python3 exporte_pruefen.py ALT.zip NEU.zip --liste      alle Beiträge, die nur im alten stehen
 ```
+
+## Neue Beiträge nachziehen
+
+`holen.py` holt die Beiträge, die seit dem jüngsten Export entstanden sind, über die Mastodon-Schnittstelle, damit nicht für jeden neuen Zettel ein Export nötig ist. Es geht um die Konten aus `[bereiche]`. Der Lesezugang gehört zu einem dieser Konten und steht in `.env` im Projektordner:
+
+```
+MASTODON_ADRESSE=https://instanz.example
+ZETTEL_TOKEN=...
+```
+
+Das Token braucht `read:statuses`, `read:accounts` und `read:follows`. Beiträge nur für Follower sieht es bei den anderen Konten nur, solange sein Konto ihnen folgt. Fehlt eine dieser Folgebeziehungen, bricht `holen.py` ab, statt unvollständig zu holen. Direktnachrichten der anderen Konten sieht es nur, wenn sie sein Konto erwähnen.
+
+Das Neue landet je Konto in einem Nachtrag, `KONTO.zip` im Ordner `[holen] ziel` unter dem Ordner der Exporte. Er enthält `nachtrag.json` mit den Beiträgen im Format von `outbox.json` und die Bilder unter demselben Pfad wie im Export. Ohne `outbox.json` hält `exporte.py` ihn nicht für einen Export. `einlesen.py` liest je Konto den jüngsten Export und hängt die Beiträge aus dem Nachtrag an, die dort noch nicht stehen. Bilder aus einem Nachtrag tragen in `einheiten.jsonl` dessen Pfad, damit Abschrift und Vault sie dort finden. Bilder werden ohne Zugangsdaten geladen.
+
+Ein Lauf hängt neue Beiträge an den Nachtrag an und nimmt heraus, was ein neuerer Export inzwischen enthält. Bleibt nichts übrig, wird der Nachtrag gelöscht. Ändert sich nichts, bleibt die Datei unberührt, damit die Nextcloud sie nicht neu hochlädt.
+
+```
+.venv/bin/python holen.py --stand    je Konto zählen, was neu ist, ohne etwas zu laden
+.venv/bin/python holen.py --probe    Nachträge nach DATEN/holen-probe/ schreiben und mit einlesen.py prüfen
+.venv/bin/python holen.py            Nachträge nach [holen] ziel schreiben
+python3 einlesen.py                  danach wie nach einem neuen Export
+```
+
+Die Probe prüft je Konto, ob alle Einheiten des Exports erhalten bleiben, ob jeder neue Beitrag eingelesen wird und ob sich jedes Bild aus dem Nachtrag lesen lässt. Sie zählt auch alte Einheiten, die wachsen, weil ein neuer Beitrag an einen Thread aus dem Export anschließt. Solche Einheiten legt `schreiben.py` nicht neu an.
+
+Die Schnittstelle nennt die Konversation eines Beitrags nicht. Ein Beitrag aus dem Nachtrag, der auf einen eigenen Beitrag antwortet, gehört deshalb zur Konversation des obersten Beitrags seiner Kette. Antworten auf fremde Beiträge bilden je fremdem Beitrag eine Einheit.
 
 ## Twitter
 

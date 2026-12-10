@@ -3,6 +3,9 @@
 Durchsucht einen Ordner samt Unterordnern nach Zip-Dateien mit outbox.json und actor.json.
 Das Konto steht in actor.json, der Zeitpunkt des Exports im Zeitstempel von outbox.json
 innerhalb der Zip. Je Konto gilt der jüngste Export.
+
+Ein Nachtrag (siehe holen.py) ist eine Zip mit nachtrag.json statt outbox.json. Er enthält Beiträge, die nach
+dem jüngsten Export entstanden sind, und gilt deshalb nicht als Export.
 """
 
 import json
@@ -40,3 +43,35 @@ def neueste_exporte(wurzel):
         if konto not in bester or zeitpunkt > bester[konto][0]:
             bester[konto] = (zeitpunkt, pfad)
     return [bester[k][1] for k in sorted(bester)]
+
+
+def lies_nachtrag(pfad):
+    """(konto, Aktivitäten, Dateinamen) eines Nachtrags oder None, wenn die Zip keiner ist."""
+    try:
+        with zipfile.ZipFile(pfad) as z:
+            try:
+                daten = json.loads(z.read("nachtrag.json"))
+            except KeyError:
+                return None
+            return daten.get("konto") or Path(pfad).stem, daten.get("orderedItems", []), set(z.namelist())
+    except (zipfile.BadZipFile, OSError):
+        return None
+
+
+def nachtraege(wurzel):
+    """Je Konto der jüngste Nachtrag unter wurzel: {konto: Path}."""
+    wurzel = Path(wurzel)
+    if wurzel.is_file():
+        return {}
+    bester = {}
+    for pfad in sorted(wurzel.rglob("*.zip")):
+        try:
+            with zipfile.ZipFile(pfad) as z:
+                kopf = z.getinfo("nachtrag.json")
+                konto = json.loads(z.read("nachtrag.json")).get("konto") or pfad.stem
+        except (KeyError, zipfile.BadZipFile, OSError):
+            continue
+        zeitpunkt = datetime(*kopf.date_time)
+        if konto not in bester or zeitpunkt > bester[konto][0]:
+            bester[konto] = (zeitpunkt, pfad)
+    return {k: v[1] for k, v in bester.items()}

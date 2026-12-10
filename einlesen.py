@@ -38,7 +38,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from exporte import neueste_exporte
+from exporte import lies_kopf, lies_nachtrag, nachtraege, neueste_exporte
 
 PROJEKT = Path(__file__).resolve().parent
 ANHAENGE = "Zubehör"  # Ordner für Bilder im Vault; der Name sortiert ihn hinter die Bereiche
@@ -176,7 +176,9 @@ def zeit(iso):
     return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(BERLIN)
 
 
-def lies_archiv(archiv, bereiche):
+def lies_archiv(archiv, bereiche, nachtrag=None):
+    """Einheiten eines Exports. Mit nachtrag kommen dessen Beiträge dazu, soweit sie nicht schon im Export stehen;
+    ihre Bilder tragen dann den Pfad des Nachtrags unter "archiv"."""
     with zipfile.ZipFile(archiv) as z:
         dateien = set(z.namelist())
         with z.open("outbox.json") as f:
@@ -184,11 +186,23 @@ def lies_archiv(archiv, bereiche):
         with z.open("actor.json") as f:
             konto = json.load(f).get("preferredUsername", archiv.parent.parent.name)
 
-    beitraege = {}
-    for eintrag in daten.get("orderedItems", []):
+    quellen = [(e, dateien, None) for e in daten.get("orderedItems", [])]
+    if nachtrag is not None:
+        gelesen = lies_nachtrag(nachtrag)
+        if gelesen is None:
+            raise SystemExit(f"{nachtrag} ist kein Nachtrag")
+        nachtrag_konto, eintraege, nachtrag_dateien = gelesen
+        if nachtrag_konto != konto:
+            raise SystemExit(f"Nachtrag {nachtrag} gehört zu {nachtrag_konto}, nicht zu {konto}")
+        quellen += [(e, nachtrag_dateien, str(nachtrag)) for e in eintraege]
+
+    beitraege, aus_nachtrag = {}, []
+    for eintrag, dateien, quelle in quellen:
         obj = eintrag.get("object")
         if eintrag.get("type") != "Create" or not isinstance(obj, dict):
             continue
+        if quelle and obj["id"] in beitraege:
+            continue  # steht schon im Export, der Export gilt
         ich = eintrag.get("actor", "")
         instanz = re.sub(r"^https://([^/]+)/.*$", r"\1", ich) or "ifwo.eu"
         partner = [{"name": t.get("name", ""), "href": profil(t.get("href", ""))}
@@ -204,6 +218,8 @@ def lies_archiv(archiv, bereiche):
             if not url.startswith("http") and url.lstrip("/") in dateien:
                 bilder.append({"datei": url.lstrip("/"), "typ": anhang.get("mediaType", ""),
                                "beschreibung": anhang.get("name") or ""})
+                if quelle:
+                    bilder[-1]["archiv"] = quelle
             else:
                 vorschauen += 1
         antwort = obj.get("inReplyTo")
@@ -215,6 +231,18 @@ def lies_archiv(archiv, bereiche):
             "text": text, "hashtags": hashtags, "links": links, "partner": partner,
             "empfaenger": empfaenger, "inhaltswarnung": obj.get("summary") or "", "bilder": bilder, "vorschauen": vorschauen,
         }
+        if quelle:
+            aus_nachtrag.append(obj["id"])
+
+    # Die Schnittstelle nennt die Konversation nicht, ein Nachtrag kennt sie also nur ungefähr. Hängt ein Beitrag
+    # aus dem Nachtrag an einem eigenen Beitrag, gilt deshalb die Konversation des obersten Beitrags der Kette,
+    # auch wenn dieser inzwischen aus einem neueren Export kommt.
+    for kennung in aus_nachtrag:
+        b, gesehen = beitraege[kennung], set()
+        while b["antwort_auf"] in beitraege and b["id"] not in gesehen:
+            gesehen.add(b["id"])
+            b = beitraege[b["antwort_auf"]]
+        beitraege[kennung]["gespraech"] = b["gespraech"]
 
     # Wurzel jedes Beitrags innerhalb der eigenen Beiträge: geht die Kette auf einen fremden Beitrag zurück,
     # gehört der Beitrag zu meinen Antworten an andere, sonst zu meinem eigenen Thread.
@@ -332,7 +360,7 @@ def schreibe_probe(einheiten, ordner, anzahl):
             (ziel / f"{name}.md").write_text(als_markdown(einheit), encoding="utf-8")
             for b in einheit["beitraege"]:
                 for bild in b["bilder"]:
-                    (anhaenge / Path(bild["datei"]).name).write_bytes(lies_datei(einheit["archiv"], bild["datei"]))
+                    (anhaenge / Path(bild["datei"]).name).write_bytes(lies_datei(bild.get("archiv", einheit["archiv"]), bild["datei"]))
     return sum(len(v) for v in gewaehlt.values())
 
 
@@ -346,14 +374,19 @@ def main():
     daten = Path(konf["pfade"]["daten"])
     daten.mkdir(parents=True, exist_ok=True)
     archive = args.archive or neueste_exporte(konf["pfade"]["exporte"])
+    zusatz = {} if args.archive else nachtraege(konf["pfade"]["exporte"])
 
     alle = []
     for archiv in archive:
         print(f"lese {archiv.name} …", file=sys.stderr, flush=True)
-        konto, einheiten = lies_archiv(archiv, konf["bereiche"])
+        kopf = lies_kopf(archiv)
+        nachtrag = zusatz.get(kopf[0]) if kopf else None
+        konto, einheiten = lies_archiv(archiv, konf["bereiche"], nachtrag)
         alle += einheiten
         arten = Counter(e["art"] for e in einheiten)
         print(f"  {konto}: {len(einheiten)} Einheiten: " + ", ".join(f"{n} {a}" for a, n in arten.most_common()))
+        if nachtrag:
+            print(f"  {konto}: Nachtrag {nachtrag.name} mit {len(lies_nachtrag(nachtrag)[1])} Beiträgen")
 
     if konf["pfade"].get("twitter") and not args.archive:
         from twitter import lies_twitter, namen_aus_datei, namensliste, neueste_twitter_archive
