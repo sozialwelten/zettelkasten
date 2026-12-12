@@ -45,6 +45,7 @@ kante = 1500                             # Bilder vorher auf diese Kantenlänge 
 reihenfolge = ["Soziologie", "Analytics", "Verein", "Waldbau", "Hauptbuch", "offen", "Oikos", "Gespräch", "Gespräch/Direkt"]
 temperatur_pause = 83
 temperatur_weiter = 70
+zeitgrenze = 300                         # Sekunden je Anfrage an das Bildmodell; das langsamste erfolgreiche Bild brauchte 138 s
 
 [anreicherung]
 kopfzeile_ab = 25                        # Zeilen, die in so vielen Abschriften gleich vorkommen, sieht das Modell nicht

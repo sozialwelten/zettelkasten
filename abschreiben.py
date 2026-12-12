@@ -16,6 +16,12 @@ Scheitert ein Bild zweimal, meist weil das Modell bei gleichförmigem Inhalt (Ta
 in eine Schleife gerät, folgt in einem späteren Lauf ein dritter Versuch nur mit Beschreibung und den
 wichtigsten Textstellen. Scheitert auch der, bleibt das Bild ausgelassen (abschrift-fehler.json, versuche 3).
 
+Zeitgrenze: Jede Anfrage an das Bildmodell darf höchstens [abschrift] zeitgrenze Sekunden dauern (Vorgabe 300).
+Überschreitet eine Anfrage die Zeitgrenze, prüft eine kurze Probe, ob das Modell überhaupt noch antwortet.
+Antwortet es nicht, endet der Lauf sofort, und das Bild zählt nicht als Fehlversuch. Antwortet es, liegt es
+am Bild: Es zählt wie eine Schleife als Fehlversuch, beim dritten Versuch wird es endgültig ausgelassen.
+Einen zweiten Versuch beginnt das Programm nur, wenn bis zum Ende von --minuten noch eine Zeitgrenze Platz hat.
+
 Anhalten: Datei DATEN/stopp anlegen, dann endet der Lauf nach dem laufenden Bild.
 Temperatur: Erreicht eine Grafikkarte temperatur_pause, wartet das Programm zwischen zwei Bildern,
 bis alle Karten unter temperatur_weiter liegen.
@@ -60,6 +66,7 @@ BESCHREIBUNG = (
     "2. beschreibung: Drei bis fünf Sätze auf Deutsch: was das Bild zeigt, wie es aufgebaut ist und worum "
     "es inhaltlich geht."
 )
+OLLAMA_HAENGT = "Das Bildmodell antwortet nicht auf eine kurze Probe, Lauf beendet. Das Bild zählt nicht als Fehlversuch."
 AUSZUG = "[Auszug der wichtigsten Textstellen, keine vollständige Abschrift]"
 SCHEMA = {
     "type": "object",
@@ -106,7 +113,7 @@ class Wiederholung(RuntimeError):
     """Das Modell verfängt sich bei diesem Bild in einer Schleife; liegt am Bild, nicht an Ollama."""
 
 
-def frage_bildmodell(konf, bild_b64, gegen_schleife=False, nur_beschreibung=False):
+def frage_bildmodell(konf, bild_b64, zeitgrenze, gegen_schleife=False, nur_beschreibung=False):
     ollama = konf["ollama"]
     optionen = {"temperature": 0}
     if gegen_schleife:
@@ -128,7 +135,7 @@ def frage_bildmodell(konf, bild_b64, gegen_schleife=False, nur_beschreibung=Fals
             "options": optionen,
             "keep_alive": "10m",
         },
-        timeout=600,
+        timeout=(10, zeitgrenze),
     )
     if not antwort.ok:
         meldung = f"Ollama meldet {antwort.status_code}: {antwort.text[:300]}"
@@ -142,6 +149,26 @@ def frage_bildmodell(konf, bild_b64, gegen_schleife=False, nur_beschreibung=Fals
         ergebnis = {"abschrift": inhalt, "beschreibung": ""}
     ergebnis["sekunden"] = round(time.monotonic() - beginn, 1)
     return ergebnis
+
+
+def ollama_antwortet(konf):
+    """Kurze Probe nach einer Zeitüberschreitung: Antwortet das Bildmodell überhaupt noch?
+
+    Eine Zeitüberschreitung kann am Bild liegen (das Modell schreibt zu lange) oder an Ollama (der Dienst
+    hängt). Beantwortet das Modell eine Anfrage mit einem einzigen Token, liegt es am Bild. Die Probe darf
+    120 Sekunden dauern, falls Ollama das Modell erst wieder laden muss.
+    """
+    ollama = konf["ollama"]
+    try:
+        antwort = requests.post(
+            f"{ollama['adresse']}/api/generate",
+            json={"model": ollama["bildmodell"], "prompt": "ok", "stream": False, "think": False,
+                  "options": {"num_predict": 1}, "keep_alive": "10m"},
+            timeout=(5, 120),
+        )
+        return antwort.ok
+    except requests.RequestException:
+        return False
 
 
 def hoechste_temperatur():
@@ -170,7 +197,7 @@ def main():
     args = parser.parse_args()
 
     konf = lade_konfiguration()
-    einst = {"kante": 1500, "temperatur_pause": 83, "temperatur_weiter": 70, "reihenfolge": [],
+    einst = {"kante": 1500, "temperatur_pause": 83, "temperatur_weiter": 70, "reihenfolge": [], "zeitgrenze": 300,
              **konf.get("abschrift", {})}
     daten = Path(konf["pfade"]["daten"])
     ziel = daten / "abschriften"
@@ -213,6 +240,7 @@ def main():
     stoppdatei = daten / "stopp"
     stoppdatei.unlink(missing_ok=True)
     ende = time.monotonic() + args.minuten * 60 if args.minuten else None
+    zeitgrenze = einst["zeitgrenze"]
     erledigt, sekunden, beispiele, hintereinander = 0, 0.0, [], 0
     archive = {}
     try:
@@ -236,12 +264,20 @@ def main():
             if fehler.get(name, {}).get("versuche", 0) >= 2:
                 # dritter Versuch: nur Beschreibung und wichtigste Textstellen, kleineres Bild
                 try:
-                    ergebnis = frage_bildmodell(konf, verkleinert(archive[archiv].read(datei), 1000),
+                    ergebnis = frage_bildmodell(konf, verkleinert(archive[archiv].read(datei), 1000), zeitgrenze,
                                                 nur_beschreibung=True)
                 except (RuntimeError, requests.RequestException) as e3:
                     print(f"  Beschreibung von {name} gescheitert: {e3}", flush=True)
                     if isinstance(e3, Wiederholung):
                         # liegt am Bild: endgültig auslassen
+                        fehler[name].update(versuche=3, meldung=str(e3)[:300])
+                        fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
+                        continue
+                    if isinstance(e3, requests.Timeout):
+                        if not ollama_antwortet(konf):
+                            print(OLLAMA_HAENGT, flush=True)
+                            break
+                        # Ollama antwortet, nur dieses Bild nicht in der Zeitgrenze: endgültig auslassen
                         fehler[name].update(versuche=3, meldung=str(e3)[:300])
                         fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
                         continue
@@ -258,21 +294,36 @@ def main():
                 fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
             else:
                 try:
-                    ergebnis = frage_bildmodell(konf, bild_b64)
+                    ergebnis = frage_bildmodell(konf, bild_b64, zeitgrenze)
                 except (RuntimeError, requests.RequestException) as e1:
                     # Zweiter Versuch mit kleinerem Bild, bei einer Schleife zusätzlich gegen Wiederholungen;
                     # scheitert auch der, wird das Bild vermerkt und übersprungen.
                     schleife = isinstance(e1, Wiederholung)
+                    if isinstance(e1, requests.Timeout) and not ollama_antwortet(konf):
+                        print(f"  Fehler bei {name}: {e1}", flush=True)
+                        print(OLLAMA_HAENGT, flush=True)
+                        break
+                    if ende and time.monotonic() + zeitgrenze > ende:
+                        print(f"  Fehler bei {name}: {e1}; für einen zweiten Versuch reicht die Zeit nicht mehr", flush=True)
+                        print("Zeit erreicht.")
+                        break
                     print(f"  Fehler bei {name}: {e1}; neuer Versuch mit 1000 Pixeln"
                           + (" und Wiederholungsstrafe" if schleife else ""), flush=True)
                     try:
-                        ergebnis = frage_bildmodell(konf, verkleinert(archive[archiv].read(datei), 1000), schleife)
+                        ergebnis = frage_bildmodell(konf, verkleinert(archive[archiv].read(datei), 1000), zeitgrenze,
+                                                    schleife)
                     except (RuntimeError, requests.RequestException) as e2:
+                        print(f"  Zweiter Versuch bei {name} gescheitert: {e2}", flush=True)
+                        if isinstance(e2, requests.Timeout) and not ollama_antwortet(konf):
+                            # Ollama hängt: das Bild nicht als Fehlversuch vermerken
+                            print(OLLAMA_HAENGT, flush=True)
+                            break
                         eintrag = fehler.setdefault(name, {"versuche": 0, "datei": datei, "bereich": bereich})
                         eintrag.update(versuche=eintrag["versuche"] + 1, meldung=str(e2)[:300])
                         fehler_pfad.write_text(json.dumps(fehler, ensure_ascii=False, indent=1), encoding="utf-8")
-                        if isinstance(e2, Wiederholung):
-                            # liegt am Bild: nicht als Ausfall von Ollama zählen, sondern weitermachen
+                        if isinstance(e2, (Wiederholung, requests.Timeout)):
+                            # liegt am Bild (Schleife oder Zeitüberschreitung, obwohl Ollama antwortet):
+                            # nicht als Ausfall von Ollama zählen, sondern weitermachen
                             continue
                         hintereinander += 1
                         if hintereinander >= 5:
