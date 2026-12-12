@@ -28,6 +28,7 @@ Bereich: bei den thematischen Konten vom Konto. Bei @sozialwelten gehen antwort 
 import argparse
 import html
 import json
+import os
 import re
 import sys
 import tomllib
@@ -406,9 +407,12 @@ def main():
         alle, aufgegangen = verbinde(alle, karten, konf)
         print(f"  Karten: {len(karten)} Einheiten, {aufgegangen} Tweets gehen in Karten oder Zetteln auf")
 
-    with open(daten / "einheiten.jsonl", "w", encoding="utf-8") as f:
+    # erst vollständig schreiben, dann in einem Zug ersetzen, damit kein anderes Programm eine halbe Datei liest
+    zwischen = daten / "einheiten.jsonl.neu"
+    with open(zwischen, "w", encoding="utf-8") as f:
         for einheit in alle:
             f.write(json.dumps(einheit, ensure_ascii=False) + "\n")
+    os.replace(zwischen, daten / "einheiten.jsonl")
     print(f"\n{len(alle)} Einheiten nach {daten / 'einheiten.jsonl'}")
     print("Nach Bereich: " + ", ".join(f"{b} {n}" for b, n in Counter(e["bereich"] for e in alle).most_common()))
 

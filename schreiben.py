@@ -161,6 +161,8 @@ def main():
     parser.add_argument("--stand", action="store_true", help="nur zählen")
     parser.add_argument("--roh", action="store_true", help="mit --probe: auch Einheiten ohne Anreicherung")
     parser.add_argument("--plattform", choices=["mastodon", "twitter", "karte"], help="nur Einheiten dieser Plattform")
+    parser.add_argument("--nur-zettelkasten", action="store_true",
+                        help="nur Einheiten der Zettelkasten-Konten aus [bereiche] auf Mastodon; so ruft der Dirigent es auf")
     parser.add_argument("--ohne-bereich", action="append", default=[], metavar="BEREICH",
                         help="Einheiten dieses Bereichs auslassen; sie bleiben fertig und kommen beim nächsten Lauf")
     args = parser.parse_args()
@@ -178,8 +180,12 @@ def main():
         einheiten = [json.loads(z) for z in f]
     if args.plattform:
         einheiten = [e for e in einheiten if e.get("plattform", "mastodon") == args.plattform]
+    if args.nur_zettelkasten:
+        einheiten = [e for e in einheiten
+                     if e.get("plattform", "mastodon") == "mastodon" and e["konto"] in konf["bereiche"]]
     fertig = [e for e in einheiten if (args.roh or e["kennung"] in anreicherungen) and e["kennung"] not in register]
-    print(f"{len(einheiten)} Einheiten: {len(register)} geschrieben, {len(fertig)} fertig zum Schreiben")
+    geschrieben_schon = sum(1 for e in einheiten if e["kennung"] in register)
+    print(f"{len(einheiten)} Einheiten: {geschrieben_schon} geschrieben, {len(fertig)} fertig zum Schreiben")
     if args.stand or not fertig:
         return
 

@@ -152,6 +152,7 @@ python3 einlesen.py --probe 3         zusätzlich je Bereich und Art 3 Beispieln
 .venv/bin/python schreiben.py --probe 3           je Bereich 3 Notizen in einen Probe-Vault
 .venv/bin/python schreiben.py                     alle fertigen Einheiten in den Vault schreiben
 .venv/bin/python schreiben.py --ohne-bereich ungeordnet   alles außer diesem Bereich schreiben
+.venv/bin/python schreiben.py --nur-zettelkasten    nur Einheiten der Konten aus [bereiche], so ruft der Dirigent es auf
 .venv/bin/python umordnen.py --stand              zählen, welche geschriebenen Notizen umzögen, verwaiste suchen
 .venv/bin/python umordnen.py                      geschriebene Notizen in ihren heutigen Ordner verschieben
 .venv/bin/python register.py                      je Schublade ein Register mit Hashtags nach Register/
