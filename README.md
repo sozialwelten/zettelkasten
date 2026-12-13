@@ -2,7 +2,7 @@
 
 Werkzeug, das einen auf mehrere Mastodon-Konten verteilten Zettelkasten aus den Konto-Exporten in einen gemeinsamen, durchsuchbaren Obsidian-Vault überführt. Bilder werden lokal abgeschrieben, Hashtags und Querverweise ergänzt ein lokales Sprachmodell. Später schickt das Werkzeug alte Zettel als überraschende Fundstücke zurück.
 
-Alles läuft auf einem eigenen Rechner. Kein Text und kein Bild geht an einen externen KI-Dienst, mit einer bewussten Ausnahme: handschriftliche Karteikarten (siehe „Physische Karten“). Der Code ist mit Hilfe eines KI-Assistenten entstanden und wird von Hand getestet.
+Alles läuft auf einem eigenen Rechner. Kein Text und kein Bild geht an einen externen KI-Dienst. Der Code ist mit Hilfe eines KI-Assistenten entstanden und wird von Hand getestet.
 
 ## Stand
 
@@ -117,7 +117,7 @@ Die Abschriften stehen in einer JSON-Datei, je Karte Nummer, Titel, Fotos der Se
 - Karten ohne Tweet heißen in der Notiz „undatiert“.
 - Den Titel der Notiz gibt die Karte vor, nicht das Modell.
 
-Handschrift liest das lokale Bildmodell nicht zuverlässig genug. Die Karten werden deshalb mit Claude abgeschrieben. Es sind Exzerpte und eigene Gedanken zu Fachtexten, nichts Persönliches. Das ist die einzige Stelle, an der Inhalte des Zettelkastens einen externen Dienst sehen.
+Handschrift liest das lokale Bildmodell nicht zuverlässig genug. Die vorhandenen Karten, Exzerpte und eigene Gedanken zu Fachtexten, sind deshalb einmalig mit Claude abgeschrieben worden. Seitdem liegen die Abschriften als JSON vor.
 
 ## Einheiten
 
