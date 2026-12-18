@@ -4,7 +4,8 @@ Aufruf:
   .venv/bin/python colloquium.py               zeigen, was passieren würde; ändert nichts
   .venv/bin/python colloquium.py --schreiben   kopieren, Hashtags ergänzen, Links umbiegen
 
-Quelle sind die Notizen „Cllqm - …“ im Haupt-Vault (Ordner „IfWO und KzU/Colloquium“, ohne „Vorfassungen“). Sie
+Quelle sind die Notizen „Cllqm - …“ im Haupt-Vault (Ordner „IfWO und KzU/Colloquium“, ohne „Vorfassungen“). Den Haupt-Vault
+nennt die Umgebungsvariable OBSIDIAN_VAULT, sonst [pfade] haupt_vault in config.lokal.toml. Sie
 kommen nach Colloquium/ im Zettelkasten, ab dann gilt die Fassung dort; die alte bleibt als Archiv liegen. Eine
 Notiz, die es im Ziel schon gibt, wird nicht überschrieben.
 
@@ -27,11 +28,10 @@ import shutil
 from collections import Counter
 from pathlib import Path
 
-from abschreiben import lade_konfiguration
+from einstellungen import lade_konfiguration
 from register import schubladen
 
-QUELLE = Path(os.environ.get("OBSIDIAN_VAULT", "~/Nextcloud/Wolkenstadt/Dokumente/Arbeitsorganisation/"
-                                               "Obsidian_Vault")).expanduser() / "IfWO und KzU" / "Colloquium"
+UNTERORDNER = Path("IfWO und KzU") / "Colloquium"  # im Haupt-Vault
 ZIEL = "Colloquium"
 PRAEFIX = "Cllqm - "
 GESAMT = "Gesamtüberblick"
@@ -183,6 +183,10 @@ def main():
     konf = lade_konfiguration()
     vault = Path(konf["pfade"]["vault"])
     daten = Path(konf["pfade"]["daten"])
+    haupt = os.environ.get("OBSIDIAN_VAULT") or konf["pfade"].get("haupt_vault")
+    if not haupt:
+        raise SystemExit("Haupt-Vault unbekannt: OBSIDIAN_VAULT setzen oder [pfade] haupt_vault in config.lokal.toml")
+    QUELLE = Path(haupt).expanduser() / UNTERORDNER
     notizen = sorted(QUELLE.glob(PRAEFIX + "*.md"))
     namen = {p.stem for p in notizen}
     if not notizen:

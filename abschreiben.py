@@ -36,13 +36,14 @@ import json
 import subprocess
 import sys
 import time
-import tomllib
 import zipfile
 from collections import Counter
 from pathlib import Path
 
 import requests
 from PIL import Image
+
+from einstellungen import lade_konfiguration
 
 PROJEKT = Path(__file__).resolve().parent
 LESESAAL_SPERRE = Path("/mnt/daten/lesesaal/tagesbetrieb.lock")
@@ -73,11 +74,6 @@ SCHEMA = {
     "properties": {"abschrift": {"type": "string"}, "beschreibung": {"type": "string"}},
     "required": ["abschrift", "beschreibung"],
 }
-
-
-def lade_konfiguration():
-    with open(PROJEKT / "config.toml", "rb") as datei:
-        return tomllib.load(datei)
 
 
 def bilder_der_reihe_nach(daten, reihenfolge):

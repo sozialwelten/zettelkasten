@@ -3,8 +3,9 @@
 __pycache__/
 *.pyc
 
-# Zugangsdaten
+# Zugangsdaten und persönliche Pfade
 .env
+config.lokal.toml
 .env.*
 
 # Daten gehören nie ins Repository

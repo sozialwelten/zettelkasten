@@ -31,7 +31,6 @@ import json
 import os
 import re
 import sys
-import tomllib
 import zipfile
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -39,6 +38,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from einstellungen import lade_konfiguration
 from exporte import lies_kopf, lies_nachtrag, nachtraege, neueste_exporte
 
 PROJEKT = Path(__file__).resolve().parent
@@ -50,11 +50,6 @@ MARKE_AUF, MARKE_ZU = "\u0001", "\u0002"  # umschließen Hashtags im Text, bis H
 VERWEIS = re.compile(r"(\b(?:[Vv]gl|[Ss]iehe|[Cc]f)\.?|\b[Ss]\.|→|->|=>)([ \t]*)"
                      + MARKE_AUF + "([^" + MARKE_ZU + "]*)" + MARKE_ZU)
 VERWEIS_FOLGE = re.compile(r"(#[\w-]+)([ \t]*(?:,|;|/|und|&)?[ \t]*)" + MARKE_AUF + "([^" + MARKE_ZU + "]*)" + MARKE_ZU)
-
-
-def lade_konfiguration():
-    with open(PROJEKT / "config.toml", "rb") as datei:
-        return tomllib.load(datei)
 
 
 def sichtbarkeit(obj):

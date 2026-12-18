@@ -42,7 +42,7 @@ python3 -m venv .venv
 
 ## Ablage der Exporte
 
-Die Exporte aus Mastodon (Einstellungen, Import und Export, Daten-Export) liegen als Zip-Archive in dem Ordner, den `[pfade] exporte` in `config.toml` nennt. Namen und Unterordner sind frei. `exporte.py` erkennt einen Export an `outbox.json` und `actor.json`, liest das Konto aus `actor.json` und nimmt je Konto den jüngsten Export. Andere Zip-Dateien im selben Ordner stören nicht.
+Die Exporte aus Mastodon (Einstellungen, Import und Export, Daten-Export) liegen als Zip-Archive in dem Ordner, den `[pfade] exporte` in `config.lokal.toml` nennt (siehe unten). Namen und Unterordner sind frei. `exporte.py` erkennt einen Export an `outbox.json` und `actor.json`, liest das Konto aus `actor.json` und nimmt je Konto den jüngsten Export. Andere Zip-Dateien im selben Ordner stören nicht.
 
 Ein neuer Export ersetzt den alten. Vorher zeigt `exporte_pruefen.py`, ob im alten Export Beiträge oder Bilder stehen, die im neuen fehlen, etwa weil sie inzwischen gelöscht sind:
 
@@ -164,7 +164,18 @@ Das Modell sieht keine Zeilen, die in sehr vielen Abschriften gleich vorkommen, 
 
 Die Abschrift schreibt je Bild eine JSON-Datei nach `DATEN/abschriften/` und macht beim nächsten Aufruf dort weiter. Anhalten mit der Datei `DATEN/stopp`, nach dem laufenden Bild. Zwischen zwei Bildern wartet sie, wenn eine Grafikkarte zu heiß wird. Abschrift und Anreicherung nutzen dieselbe Sperre wie der Tagesbetrieb des Lesesaals (`/mnt/daten/lesesaal/tagesbetrieb.lock`), damit nicht zwei Programme gleichzeitig ein Modell auf die Grafikkarten laden. Ist sie belegt, enden beide mit Exit-Code 5, und der Dirigent versucht es später erneut.
 
-Pfade und die Bereiche der thematischen Konten stehen in `config.toml`.
+Die Bereiche der thematischen Konten und alle übrigen Einstellungen stehen in `config.toml`. Pfade zu persönlichen Ordnern stehen in `config.lokal.toml` neben ihr, die in der `.gitignore` steht. Ihre Abschnitte ergänzen die `config.toml`, gleiche Schlüssel überschreiben sie, auch in Unterabschnitten. Alle Programme lesen beide über `einstellungen.py`. Fehlt einer der Pfade `daten`, `exporte` oder `vault`, brechen sie mit einem Hinweis ab. Ein Beispiel:
+
+```toml
+[pfade]
+exporte = "/home/NAME/Cloud/Backups/mastodon"
+twitter = "/home/NAME/Cloud/Backups/Twitter"
+vault = "/home/NAME/Cloud/Zettelkasten"
+haupt_vault = "/home/NAME/Cloud/Vault"      # nur für colloquium.py, falls OBSIDIAN_VAULT nicht gesetzt ist
+
+[holen]
+ziel = "/home/NAME/Cloud/Backups/mastodon/nachtrag"
+```
 
 ## Alte Blogs aus dem Webarchiv
 

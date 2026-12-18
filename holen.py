@@ -268,7 +268,7 @@ def main():
     wurzel = Path(konf["pfade"]["exporte"])
     ziel_ordner = Path((konf.get("holen") or {}).get("ziel", ""))
     if not konten or not ziel_ordner.is_absolute():
-        raise SystemExit("[bereiche] oder [holen] ziel fehlt in config.toml")
+        raise SystemExit("[bereiche] in config.toml oder [holen] ziel in config.lokal.toml fehlt")
     if not ziel_ordner.is_relative_to(wurzel):
         raise SystemExit(f"[holen] ziel muss unter {wurzel} liegen, sonst findet einlesen.py die Nachträge nicht")
     schreib_ordner = Path(konf["pfade"]["daten"]) / "holen-probe" if args.probe else ziel_ordner

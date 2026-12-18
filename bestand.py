@@ -20,11 +20,11 @@ Gezählt wird je Konto:
 
 import json
 import sys
-import tomllib
 import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from einstellungen import lade_konfiguration
 from exporte import neueste_exporte
 
 PROJEKT = Path(__file__).resolve().parent
@@ -44,8 +44,7 @@ def sichtbarkeit(obj):
 
 
 def neueste_archive():
-    with open(PROJEKT / "config.toml", "rb") as datei:
-        wurzel = tomllib.load(datei)["pfade"]["exporte"]
+    wurzel = lade_konfiguration()["pfade"]["exporte"]
     return neueste_exporte(wurzel)
 
 

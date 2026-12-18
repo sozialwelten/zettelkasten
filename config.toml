@@ -1,10 +1,12 @@
 # Konfiguration des Zettelkasten-Werkzeugs
 
 [pfade]
-exporte = "/home/apollon/Nextcloud/Backups/ifwo_mastodon"   # Mastodon-Exporte, je Konto zählt der jüngste
-twitter = "/home/apollon/Nextcloud/Backups/Twitter"          # Twitter-Archive von 2020, je Konto das jüngste
 daten = "/mnt/daten/zettelkasten"        # Zwischenstände, Abschriften, Probe
-vault = "/home/apollon/Nextcloud/Wolkenstadt/Dokumente/Arbeitsorganisation/Zettelkasten"
+# Persönliche Ordner stehen in config.lokal.toml (nicht im Repository), siehe README:
+#   exporte       Mastodon-Exporte, je Konto zählt der jüngste
+#   twitter       Twitter-Archive von 2020, je Konto das jüngste (optional)
+#   vault         der Zettelkasten-Vault
+#   haupt_vault   der Haupt-Vault, nur für colloquium.py, falls OBSIDIAN_VAULT nicht gesetzt ist
 
 [twitter]
 # Konten, bei denen alles Eigene ein Zettel ist, auch ohne Hashtag; Bereich vergibt das Modell
@@ -25,7 +27,7 @@ oikos = "Oikos"
 # Neue Beiträge der Konten aus [bereiche] über die Schnittstelle holen (siehe holen.py). Je Konto liegt hier ein
 # Nachtrag mit dem, was seit dem jüngsten Export entstanden ist. Der Ordner muss unter [pfade] exporte liegen.
 [holen]
-ziel = "/home/apollon/Nextcloud/Backups/ifwo_mastodon/nachtrag"
+# ziel steht in config.lokal.toml, etwa ein Unterordner „nachtrag“ der Exporte
 
 # Abfotografierte und abgeschriebene Karteikarten (siehe kartei.py und karten.py)
 [karten]

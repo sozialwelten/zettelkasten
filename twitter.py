@@ -341,12 +341,11 @@ def unbekannte(archive, namen):
 
 if __name__ == "__main__":
     import argparse
-    import tomllib
     ap = argparse.ArgumentParser(description="Hilfen zu den Twitter-Archiven")
     ap.add_argument("--unbekannt", action="store_true", help="Kontonummern ohne Namen auflisten")
     args = ap.parse_args()
-    with open(Path(__file__).resolve().parent / "config.toml", "rb") as f:
-        konf = tomllib.load(f)
+    from einstellungen import lade_konfiguration
+    konf = lade_konfiguration()
     archive = neueste_twitter_archive(konf["pfade"]["twitter"])
     namen = namensliste(archive, namen_aus_datei(konf))
     if args.unbekannt:

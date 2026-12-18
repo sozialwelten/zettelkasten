@@ -29,18 +29,14 @@ import argparse
 import json
 import sys
 import time
-import tomllib
 import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+from einstellungen import lade_konfiguration
+
 PROJEKT = Path(__file__).resolve().parent
-
-
-def lade_konfiguration():
-    with open(PROJEKT / "config.toml", "rb") as f:
-        return tomllib.load(f)
 
 
 def token():
